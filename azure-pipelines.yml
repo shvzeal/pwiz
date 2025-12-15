@@ -79,7 +79,7 @@ steps:
   # ----------------------------
   - task: AdvancedSecurity-Codeql-Analyze@1
     displayName: 'Advanced Security: CodeQL Analyze'
-    inputs:
+#    inputs:
       # Optionally set analysis categories or timing
       # category: 'CI'
       # threads: 0  # 0 = autodetect
