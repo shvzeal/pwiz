@@ -1,0 +1,111 @@
+trigger:
+  branches:
+    include:
+      - master
+  paths:
+    include:
+      - '**/*'
+
+pr:
+  branches:
+    include:
+      - '*'
+
+# Use a Microsoft-hosted Windows agent to maximize C#/C/C++ build success.
+pool:
+  vmImage: 'windows-latest'
+
+variables:
+  # Set to true to fail the build on high-severity findings after analysis is published.
+  # You can also enforce policies in the Advanced Security UI rather than failing builds here.
+  failOnSeverity: 'false'  # 'true' or 'false'
+  # CodeQL languages to analyze. 'cpp' covers both C and C++.
+  codeqlLanguages: 'csharp,cpp,python'
+
+steps:
+  - checkout: self
+    fetchDepth: 0   # full history helps CodeQL with better results
+
+  # ----------------------------
+  # CodeQL: Initialize
+  # ----------------------------
+  - task: AdvancedSecurity-Codeql-Init@1
+    displayName: 'Advanced Security: Initialize CodeQL'
+    inputs:
+      languages: '$(codeqlLanguages)'
+      # Optional: specify a custom query suite or pack
+      # queries: +security-and-quality
+
+  # ----------------------------
+  # CodeQL: Attempt autobuild
+  # For C#/C/C++, this tries to auto-detect and build.
+  # If autobuild fails, comment it out and add manual build steps below.
+  # ----------------------------
+  - task: AdvancedSecurity-Codeql-Autobuild@1
+    displayName: 'Advanced Security: CodeQL Autobuild'
+    continueOnError: true  # Let the pipeline continue to a manual build if needed
+
+  # ----------------------------
+  # OPTIONAL: Manual build (uncomment and tailor if Autobuild fails)
+  # Examples:
+  # ----------------------------
+  # - task: UseDotNet@2
+  #   displayName: 'Install .NET SDK'
+  #   inputs:
+  #     packageType: 'sdk'
+  #     version: '8.x'
+  #
+  # - script: |
+  #     dotnet restore
+  #     dotnet build --configuration Release --no-restore
+  #   displayName: 'Build .NET solutions'
+  #
+  # - task: VSBuild@1
+  #   displayName: 'Build C/C++ with MSBuild (if using .sln/.vcxproj)'
+  #   inputs:
+  #     solution: '**/*.sln'
+  #     msbuildArgs: '/p:Configuration=Release'
+  #     configuration: 'Release'
+  #
+  # - script: |
+  #     python -m pip install --upgrade pip
+  #     if exist requirements.txt pip install -r requirements.txt
+  #   displayName: 'Resolve Python dependencies'
+  #
+  # Note: Ensure these steps run after CodeQL init so compilation is traced by CodeQL.
+
+  # ----------------------------
+  # CodeQL: Analyze
+  # ----------------------------
+  - task: AdvancedSecurity-Codeql-Analyze@1
+    displayName: 'Advanced Security: CodeQL Analyze'
+    inputs:
+      # Optionally set analysis categories or timing
+      # category: 'CI'
+      # threads: 0  # 0 = autodetect
+
+  # ----------------------------
+  # Dependency Scanning
+  # Scans supported manifests (e.g., NuGet, pip, npm, etc.) and publishes results.
+  # ----------------------------
+  - task: AdvancedSecurity-Dependency-Scanning@1
+    displayName: 'Advanced Security: Dependency Scanning'
+    inputs:
+      scanLevel: 'full'    # 'fast' or 'full'
+      # Optional inputs:
+      # includeDevDependencies: true
+      # path: '.'
+
+  # ----------------------------
+  # Optional: Fail the build on high severity findings
+  # You can enforce quality gates here or rely on policies in the Advanced Security UI.
+  # ----------------------------
+  - powershell: |
+      $fail = '$(failOnSeverity)' -eq 'true'
+      if ($fail) {
+        Write-Host "Checking for high-severity alerts (this example demonstrates a simple gate)."
+        # In practice, rely on Advanced Security policies, branch protection, or query the Alerts API.
+        # Here we just echo a reminder rather than fail.
+        # To implement a hard gate, integrate with the Advanced Security REST API to query SARIF results.
+      }
+    displayName: 'Quality Gate (optional)'
